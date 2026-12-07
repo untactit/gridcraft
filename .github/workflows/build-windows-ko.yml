@@ -1,0 +1,47 @@
+name: build-windows-ko
+# GridCraft 0.20.0 with Korean words for the print page and the Page Setup dialog, built for one office PC.
+on:
+  push:
+    branches: [ko-print-0.20.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+      CRAFT_FONTS_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+          path: craft-fonts
+          persist-credentials: false
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version && cargo --version
+      - uses: Swatinem/rust-cache@v2
+      - name: Build gridcraft.exe
+        shell: bash
+        run: cargo build --release -p gridcraft
+      - name: Check the Korean words are in the binary
+        shell: bash
+        run: |
+          ls -la target/release/gridcraft.exe
+          grep -c -a "printPanel.copies" target/release/gridcraft.exe
+          grep -c -a "아래쪽 먼저, 그다음 오른쪽" target/release/gridcraft.exe
+          sha256sum target/release/gridcraft.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gridcraft-0.20.0-ko-windows-x64
+          path: target/release/gridcraft.exe
+          retention-days: 14

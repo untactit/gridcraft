@@ -671,6 +671,19 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Light Red Fill" => "연한 빨강 채우기",
         "Red Text" => "빨강 텍스트",
         "Red Border" => "빨강 테두리",
+        // Page Setup dialog and dialog buttons (added for the Korean print page).
+        "Page Setup" => "페이지 설정",
+        "Left margin (in):" => "왼쪽 여백(인치):",
+        "Right margin (in):" => "오른쪽 여백(인치):",
+        "Top margin (in):" => "위쪽 여백(인치):",
+        "Bottom margin (in):" => "아래쪽 여백(인치):",
+        "Header (in):" => "머리글(인치):",
+        "Footer (in):" => "바닥글(인치):",
+        "Page order" => "페이지 순서",
+        "Down, then over" => "아래쪽 먼저, 그다음 오른쪽",
+        "Over, then down" => "오른쪽 먼저, 그다음 아래쪽",
+        "Cancel" => "취소",
+        "OK" => "확인",
         _ => return None,
     })
 }

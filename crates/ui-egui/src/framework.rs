@@ -68,8 +68,50 @@ pub(crate) fn host() -> Arc<Host> {
     Arc::new(
         Host::builder(AppInfo { id: "gridcraft", name: "GridCraft", version: env!("CARGO_PKG_VERSION") })
             .icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png"))
+            .i18n(framework_catalogs())
+            .lang(craft_i18n::Lang::EN)
             .build(),
     )
+}
+
+/// Korean rows for the framework's own words that GridCraft shows: craft-print's printer controls on the print
+/// page (`PrintWords`). The shared catalogs carry no Korean for them yet, so a Korean interface read "Printer",
+/// "Copies" and "Two-sided" there. `@id` rows, keyed by the word ids.
+const KO_FRAMEWORK_ROWS: &str = "\
+@id\tprintPanel.title\t인쇄 설정\n\
+@id\tprintPanel.printer\t프린터\n\
+@id\tprintPanel.selectPrinter\t프린터 선택\n\
+@id\tprintPanel.refresh\t새로 고침\n\
+@id\tprintPanel.copies\t매수\n\
+@id\tprintPanel.printerDefault\t프린터 기본값\n\
+@id\tprintPanel.duplex\t양면 인쇄\n\
+@id\tprintPanel.oneSided\t단면 인쇄\n\
+@id\tprintPanel.longEdge\t긴 쪽 넘김\n\
+@id\tprintPanel.shortEdge\t짧은 쪽 넘김\n\
+@id\tprintPanel.grayscale\t흑백\n\
+@id\tprintPanel.printInGrayscale\t흑백으로 인쇄\n\
+@id\tprintPanel.printSettings\t인쇄 설정…\n\
+@id\tprintPanel.orientation\t용지 방향\n\
+@id\tprintPanel.portrait\t세로\n\
+@id\tprintPanel.landscape\t가로\n\
+@id\tprintPanel.pageInDriver\t인쇄 설정에서 지정…\n\
+@id\tprintPanel.setup\t설정…\n\
+@id\tprintPanel.collate\t한 부씩 인쇄\n\
+@id\tprintPanel.properties\t속성…\n\
+@id\tprintPanel.saveAsPdf\tPDF로 저장\n\
+@id\tprintPanel.defaultMark\t(기본값)\n\
+@id\tprintPanel.finding\t프린터 찾는 중…\n\
+@id\tprintPanel.searchPrinters\t프린터 검색\n\
+@id\tprintPanel.noPrintersMatch\t맞는 프린터가 없습니다.\n\
+";
+
+/// The framework catalogs: Korean only, offered for [`SheetApp::framework_host_for_language`].
+fn framework_catalogs() -> Arc<craft_i18n::I18n> {
+    let (i18n, problems) = craft_i18n::I18n::from_owned([("ko".to_owned(), String::new(), KO_FRAMEWORK_ROWS.to_owned())], &["ko"]);
+    for problem in problems {
+        log::warn!("framework catalog: {problem}");
+    }
+    Arc::new(i18n)
 }
 
 /// GridCraft quits through its own Quit (the macOS app menu, the last window closing, an update's restart), which
@@ -88,6 +130,19 @@ fn command_overrides() -> Arc<Overrides> {
 }
 
 impl SheetApp {
+    /// The framework host in GridCraft's interface language: Korean words for the framework's panels while
+    /// GridCraft shows Korean, the English host otherwise. The Korean copy is made once.
+    fn framework_host_for_language(&self) -> Arc<Host> {
+        if self.ui.language != crate::i18n::Language::Ko {
+            return Arc::clone(&self.framework_host);
+        }
+        static KOREAN: OnceLock<Arc<Host>> = OnceLock::new();
+        Arc::clone(KOREAN.get_or_init(|| {
+            let lang = self.framework_host.i18n().and_then(|i18n| i18n.from_code("ko")).unwrap_or(craft_i18n::Lang::EN);
+            Arc::new(self.framework_host.with_lang(lang))
+        }))
+    }
+
     /// The framework's part of `App::raw_input_hook`, once per frame before the first pass: takes what the runtime
     /// gathered since the last frame and gives the coming passes the root values (theme mode, interface scale).
     pub fn before_input(&mut self, ctx: &egui::Context) {
@@ -103,7 +158,7 @@ impl SheetApp {
         // GridCraft's rule for every text field, the framework's ones included (the print page's Copies): Escape
         // leaves the field, and only the next Escape reaches the view (it closes File).
         root.escape_leaves_fields = true;
-        FrameInput::new(root).commands(CommandInput::new().overrides(command_overrides())).host(Arc::clone(&self.framework_host))
+        FrameInput::new(root).commands(CommandInput::new().overrides(command_overrides())).host(self.framework_host_for_language())
     }
 
     /// The framework's part of `App::logic`, last, after GridCraft's own logic and the native windows': the root
